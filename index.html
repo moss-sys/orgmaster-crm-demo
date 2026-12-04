@@ -104,6 +104,20 @@ td select.cell{padding-right:26px;background-position:right 8px center}
 .pp{padding:8px 16px 14px;color:var(--mute);font-size:12.5px}
 .hb{display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center;padding:7px 16px;font-size:13px}
 .hb .bar{height:10px;border-radius:5px}
+
+.hp{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.hp .dates{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--mute);font-size:13px}
+.hp input[type=date]{height:34px;border:1px solid var(--line);border-radius:9px;padding:0 10px;font:inherit;background:#fff;color:var(--ink);outline:0}
+.kpi em{display:inline-block;font-style:normal;font-size:12px;font-weight:500;margin-top:6px;padding:1px 7px;border-radius:8px;background:#eef1f5;color:#566070}
+.kpi em.up{background:#e4f5ea;color:#1f7a3d}.kpi em.down{background:#fdecea;color:#b8463e}
+.kpi.sel{outline:2px solid var(--acc);cursor:pointer}.kpi.pick{cursor:pointer}.kpi.pick:hover{box-shadow:0 3px 12px rgba(20,30,50,.14)}
+.chart{padding:6px 14px 10px}
+.chart svg{width:100%;height:auto;display:block}
+.chart rect.b{fill:var(--acc);rx:3}.chart rect.b:hover{fill:#c23f12}
+.chart text{font:11px "IBM Plex Sans",Arial,sans-serif;fill:#7a8494}
+.chart text.v{fill:#1c2330;font-weight:500}
+.att{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line);cursor:pointer}
+.att:hover{background:#f7f9fb}.att b{font-size:20px;min-width:34px}.att span{flex:1}.att i{font-style:normal;color:var(--mute);font-size:12.5px}
 #shade{position:fixed;inset:0;background:rgba(20,26,36,.45);z-index:20;display:none}
 #shade.on{display:block}
 #slide{position:fixed;top:0;right:0;bottom:0;width:min(1040px,96vw);background:var(--bg);z-index:21;transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
@@ -290,35 +304,117 @@ const stale=o=>ACTIVE.includes(o.status)&&daysSince(o.updated)>7;
 const noOwner=o=>INHOUSE.includes(o.status)&&!o.engineer;
 const logEv=(o,text,cm)=>{o.log.push({d:iso(today),text,cm:!!cm});o.updated=iso(today)};
 
-const VIEWS=[['deals','Заявки','M3 5h4v14H3zM10 5h4v9h-4zM17 5h4v11h-4z'],['clients','Клиенты','M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6'],['stock','Склад','M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],['stats','Аналитика','M4 20V10M10 20V4M16 20v-7M22 20H2']];
-let view=VIEWS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):'deals';
+const VIEWS=[['home','Главная','M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'],['deals','Заявки','M3 5h4v14H3zM10 5h4v9h-4zM17 5h4v11h-4z'],['clients','Клиенты','M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6'],['stock','Склад','M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],['stats','Аналитика','M4 20V10M10 20V4M16 20v-7M22 20H2']];
+let view=VIEWS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):'home';
 let mode='kanban';
 let F={q:'',man:'',eng:'',src:'',quick:''};
 let SF={cat:'',only:false};
 let period='all';
-const RENDER={deals:()=>rDeals(),clients:()=>rClients(),stock:()=>rStock(),stats:()=>rStats()};
+const RENDER={home:()=>rHome(),deals:()=>rDeals(),clients:()=>rClients(),stock:()=>rStock(),stats:()=>rStats()};
 
 function shell(){
  const need=DB.stock.filter(s=>s.qty<=s.min).length;
  const act=DB.orders.filter(o=>!CLOSED.includes(o.status)).length;
  $('#menu').innerHTML=VIEWS.map(v=>`<button data-v="${v[0]}" class="${view===v[0]?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${v[2]}"/></svg>${v[1]}${v[0]==='deals'?`<span class="cnt">${act}</span>`:v[0]==='stock'&&need?`<span class="cnt">${need}</span>`:''}</button>`).join('');
  $('#ttl').textContent=VIEWS.find(v=>v[0]===view)[1];
- const add={deals:'+ Новая заявка',clients:'+ Новый клиент',stock:'+ Новая позиция',stats:''}[view];
+ const add={home:'+ Новая заявка',deals:'+ Новая заявка',clients:'+ Новый клиент',stock:'+ Новая позиция',stats:''}[view];
  $('#mainAdd').textContent=add;$('#mainAdd').style.display=add?'':'none';
- $('#q').placeholder={deals:'Поиск: клиент, устройство, номер',clients:'Поиск: название, телефон',stock:'Поиск: деталь, поставщик',stats:'Поиск'}[view];
- $('#q').parentElement.style.visibility=view==='stats'?'hidden':'';
+ $('#q').placeholder={deals:'Поиск: клиент, устройство, номер',clients:'Поиск: название, телефон',stock:'Поиск: деталь, поставщик',stats:'Поиск',home:'Поиск'}[view];
+ $('#q').parentElement.style.visibility=['stats','home'].includes(view)?'hidden':'';
 }
 function render(){shell();RENDER[view]()}
 $('#menu').onclick=e=>{const b=e.target.closest('[data-v]');if(b){view=b.dataset.v;F.q='';$('#q').value='';history.replaceState(null,'','#'+view);render()}};
 $('#q').oninput=e=>{F.q=e.target.value;RENDER[view]()};
 $('#reset').onclick=()=>{if(confirm('Вернуть демо-данные? Изменения в прототипе будут стёрты.')){DB=demo();save();render()}};
 $('#mainAdd').onclick=()=>{
- if(view==='deals')newDeal();
+ if(view==='deals'||view==='home')newDeal();
  if(view==='clients'){const c={id:Math.max(0,...DB.clients.map(c=>c.id))+1,name:'',ctype:'Юрлицо',phone:'',email:'',person:'',note:''};DB.clients.push(c);save();openClient(c.id)}
  if(view==='stock'){DB.stock.unshift({id:Math.max(0,...DB.stock.map(s=>s.id))+1,name:'Новая позиция',cat:CATS[0],qty:0,min:1,price:0,supplier:'',place:''});SF={cat:'',only:false};F.q='';$('#q').value='';save();render()}
 };
 function newDeal(clientId){const id=Math.max(0,...DB.orders.map(o=>o.id))+1,num=Math.max(1040,...DB.orders.map(o=>o.num))+1;
  DB.orders.push({id,num,created:iso(today),updated:iso(today),clientId:clientId||0,device:'',fault:'',source:'',manager:'',engineer:'',status:'Обращение',quoted:0,quotedBy:'',final:0,pay:'',invoice:'',parts:[],reason:'',log:[{d:iso(today),text:'Заявка создана'}]});save();openDeal(id)}
+
+
+/* ---------- Главная ---------- */
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+let HP={preset:'90',from:ago(89),to:iso(today),metric:'leads'};
+function setPreset(p){HP.preset=p;const t=iso(today);
+ if(p==='7'){HP.from=ago(6);HP.to=t}else if(p==='30'){HP.from=ago(29);HP.to=t}else if(p==='90'){HP.from=ago(89);HP.to=t}
+ else if(p==='month'){HP.from=t.slice(0,8)+'01';HP.to=t}
+ else if(p==='prev'){const d=new Date(today);d.setDate(0);HP.to=iso(d);HP.from=HP.to.slice(0,8)+'01'}
+ else if(p==='all'){HP.from=DB.orders.reduce((m,o)=>o.created<m?o.created:m,t);HP.to=t}}
+function periodStats(from,to){
+ const inR=d=>d>=from&&d<=to;
+ const leads=DB.orders.filter(o=>inR(o.created));
+ const paid=DB.orders.filter(o=>o.status==='Выдано и оплачено'&&inR(o.updated));
+ const rev=paid.reduce((s,o)=>s+(o.final||0),0);
+ const acc=leads.filter(o=>!['Обращение','Ждём устройство'].includes(o.status)&&!(o.status==='Отказ'&&!o.engineer));
+ const lost=DB.orders.filter(o=>o.status==='Отказ'&&inR(o.updated));
+ let sp=0;for(const m in DB.spend){const dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(),ms=m+'-01',me=m+'-'+String(dim).padStart(2,'0'),a=from>ms?from:ms,b=to<me?to:me;
+  if(a<=b)sp+=Object.values(DB.spend[m]).reduce((x,y)=>x+y,0)*(daysBetween(a,b)+1)/dim}
+ return {leads:leads.length,acc:acc.length,paid:paid.length,rev,avg:paid.length?rev/paid.length:0,lost:lost.length,sp,L:leads,P:paid};
+}
+function rHome(){
+ if(HP.from>HP.to){const t=HP.from;HP.from=HP.to;HP.to=t}
+ const len=daysBetween(HP.from,HP.to)+1,pTo=addDays(HP.from,-1),pFrom=addDays(pTo,-(len-1));
+ const C=periodStats(HP.from,HP.to),P=periodStats(pFrom,pTo);
+ const dlt=(c,p,good)=>{if(!p&&!c)return '<em>без изменений</em>';if(!p)return '<em class="'+(good?'up':'')+'">раньше не было</em>';const d=Math.round((c-p)/p*100);if(!d)return '<em>как в прошлом периоде</em>';return `<em class="${good===null?'':(d>0)===good?'up':'down'}">${d>0?'+':''}${d}% к прошлому периоду</em>`};
+ const METR={leads:['Обращения','шт.'],paid:['Оплаченные ремонты','шт.'],rev:['Выручка','₽']};
+ // группировка
+ const step=len<=45?1:len<=200?7:30,buckets=[];
+ for(let a=HP.from;a<=HP.to;a=addDays(a,step)){const b0=addDays(a,step-1),b=b0>HP.to?HP.to:b0;buckets.push({a,b,label:step===1?a.slice(8,10)+'.'+a.slice(5,7):a.slice(8,10)+'.'+a.slice(5,7)+' - '+b.slice(8,10)+'.'+b.slice(5,7)})}
+ buckets.forEach(k=>{const inB=d=>d>=k.a&&d<=k.b;
+  k.v=HP.metric==='leads'?C.L.filter(o=>inB(o.created)).length:HP.metric==='paid'?C.P.filter(o=>inB(o.updated)).length:C.P.filter(o=>inB(o.updated)).reduce((s,o)=>s+(o.final||0),0)});
+ const max=Math.max(1,...buckets.map(k=>k.v)),nice=HP.metric==='rev'?Math.ceil(max/20000)*20000:Math.ceil(max/4)*4;
+ const W=1000,H=270,L=46,R=10,T=18,B=30,pw=(W-L-R)/buckets.length,bw=Math.max(3,Math.min(46,pw*.62));
+ const y=v=>T+(H-T-B)*(1-v/nice),short=v=>HP.metric==='rev'?(v>=1000?Math.round(v/1000)+' тыс.':v):v;
+ const every=Math.ceil(buckets.length/(step===1?16:9));
+ const svg=`<svg viewBox="0 0 ${W} ${H}">${[0,.25,.5,.75,1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${y(nice*f)}" y2="${y(nice*f)}" stroke="#e8ecf1"/><text x="${L-6}" y="${y(nice*f)+4}" text-anchor="end">${short(Math.round(nice*f))}</text>`).join('')}
+ ${buckets.map((k,i)=>{const x=L+pw*i+(pw-bw)/2;return `${k.v?`<rect class="b" x="${x}" y="${y(k.v)}" width="${bw}" height="${H-B-y(k.v)}"><title>${k.label}: ${HP.metric==='rev'?rub0(k.v):k.v}</title></rect>${buckets.length<=31?`<text class="v" x="${x+bw/2}" y="${y(k.v)-5}" text-anchor="middle">${short(k.v)}</text>`:''}`:''}${i%every===0?`<text x="${x+bw/2}" y="${H-10}" text-anchor="middle">${k.label}</text>`:''}`}).join('')}</svg>`;
+ const src=SOURCES.map(s=>({s,n:C.L.filter(o=>o.source===s).length,rev:C.P.filter(o=>o.source===s).reduce((a,o)=>a+(o.final||0),0)})).filter(r=>r.n||r.rev).sort((a,b)=>b.rev-a.rev||b.n-a.n);
+ const mxN=Math.max(1,...src.map(r=>r.n)),mxR=Math.max(1,...src.map(r=>r.rev));
+ const nNo=DB.orders.filter(noOwner).length,nSt=DB.orders.filter(stale).length,rdy=DB.orders.filter(o=>o.status==='Готово к выдаче'),need=DB.stock.filter(s=>s.qty<=s.min).length;
+ const PRE=[['7','7 дней'],['30','30 дней'],['90','90 дней'],['month','Этот месяц'],['prev','Прошлый месяц'],['all','Всё время']];
+ const kp=(k,val,label,d)=>`<div class="kpi ${k?'pick':''} ${k&&HP.metric===k?'sel':''}" ${k?`data-mt="${k}"`:''}><b>${val}</b><span>${label}</span><br>${d}</div>`;
+ $('#content').innerHTML=`
+ <div class="hp">${PRE.map(p=>`<button class="chip ${HP.preset===p[0]?'on':''}" data-pre="${p[0]}">${p[1]}</button>`).join('')}
+  <div class="dates">с <input type="date" id="dfrom" value="${HP.from}" max="${iso(today)}"> по <input type="date" id="dto" value="${HP.to}" max="${iso(today)}"></div></div>
+ <div class="kpis">
+  ${kp('leads',C.leads,'обращений',dlt(C.leads,P.leads,true))}
+  ${kp('',C.acc,'принято в работу',dlt(C.acc,P.acc,true))}
+  ${kp('paid',C.paid,'оплаченных ремонтов',dlt(C.paid,P.paid,true))}
+  ${kp('rev',rub0(C.rev),'выручка',dlt(C.rev,P.rev,true))}
+  ${kp('',C.avg?rub0(C.avg):'нет','средний чек',dlt(C.avg,P.avg,true))}
+  ${kp('',rub0(C.sp),'расход на рекламу',dlt(C.sp,P.sp,null))}
+ </div>
+ <div class="panel"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px 4px"><b style="font-size:15px">${METR[HP.metric][0]} ${step===1?'по дням':step===7?'по неделям':'по 30 дней'}</b>
+  <span class="dim small">${fmtD(HP.from)} - ${fmtD(HP.to)}, ${len} дн.</span><div style="flex:1"></div>
+  <div class="seg">${Object.entries(METR).map(([k,v])=>`<button data-mt="${k}" class="${HP.metric===k?'on':''}">${v[0]}</button>`).join('')}</div></div>
+  <div class="chart">${svg}</div>
+  <div class="pp">Обращения считаются по дате создания заявки, выручка и оплаченные ремонты по дате выдачи.</div></div>
+ <div class="grid2">
+  <div class="panel"><div class="ph">Откуда пришли за период</div><div class="pp">Синяя полоса: обращения. Оранжевая: выручка.</div>
+   ${src.map(r=>`<div class="hb" style="grid-template-columns:120px 1fr auto"><span>${esc(SRC_SHORT[r.s]||r.s)}</span><div><div class="bar" style="--c:#3f83e0;margin-bottom:3px"><i style="width:${Math.round(r.n/mxN*100)}%"></i></div><div class="bar"><i style="width:${Math.round(r.rev/mxR*100)}%"></i></div></div><b style="text-align:right;font-weight:500;white-space:nowrap">${r.n} / ${r.rev?Math.round(r.rev/1000)+' тыс.':'0'}</b></div>`).join('')||'<div class="pp">За период обращений нет.</div>'}<div style="height:10px"></div></div>
+  <div class="panel"><div class="ph">Что требует внимания сейчас</div><div class="pp">Не зависит от выбранного периода.</div>
+   <div class="att" data-go="noowner"><b style="color:${nNo?'var(--warn)':'inherit'}">${nNo}</b><span>заявок без инженера</span><i>открыть</i></div>
+   <div class="att" data-go="stale"><b style="color:${nSt?'var(--warn)':'inherit'}">${nSt}</b><span>без движения дольше 7 дней</span><i>открыть</i></div>
+   <div class="att" data-go="ready"><b>${rdy.length}</b><span>готово к выдаче, к получению ${rub0(rdy.reduce((s,o)=>s+sumOf(o),0))}</span><i>открыть</i></div>
+   <div class="att" data-go="stock"><b style="color:${need?'var(--warn)':'inherit'}">${need}</b><span>позиций склада пора заказывать</span><i>открыть</i></div></div>
+  <div class="panel"><div class="ph">Оплаченные ремонты за период</div><div class="pp">${C.paid?`${C.paid} на ${rub0(C.rev)}`:'За период оплат нет.'}</div><div style="padding:0 16px 8px">
+   ${[...C.P].sort((a,b)=>a.updated<b.updated?1:-1).slice(0,8).map(o=>`<div class="dl" data-id="${o.id}"><div><b>${esc(o.device)}</b><span>${fmtD(o.updated)}, ${esc(client(o.clientId).name)}</span></div><b style="flex:none">${rub0(o.final)}</b></div>`).join('')}</div></div>
+  <div class="panel"><div class="ph">Новые обращения за период</div><div class="pp">${C.leads?`${C.leads}, из них отказов ${C.L.filter(o=>o.status==='Отказ').length}`:'За период обращений нет.'}</div><div style="padding:0 16px 8px">
+   ${[...C.L].sort((a,b)=>a.created<b.created?1:-1).slice(0,8).map(o=>`<div class="dl" data-id="${o.id}"><div><b>${esc(o.device)}</b><span>${fmtD(o.created)}, ${esc(SRC_SHORT[o.source]||o.source||'источник не указан')}</span></div>${pill(o.status)}</div>`).join('')}</div></div>
+ </div>`;
+ $$('[data-pre]').forEach(b=>b.onclick=()=>{setPreset(b.dataset.pre);rHome()});
+ $('#dfrom').onchange=e=>{if(e.target.value){HP.from=e.target.value;HP.preset='';rHome()}};
+ $('#dto').onchange=e=>{if(e.target.value){HP.to=e.target.value;HP.preset='';rHome()}};
+ $$('[data-mt]').forEach(b=>b.onclick=()=>{HP.metric=b.dataset.mt;rHome()});
+ $$('#content .dl').forEach(el=>el.onclick=()=>openDeal(+el.dataset.id));
+ $$('[data-go]').forEach(el=>el.onclick=()=>{const g=el.dataset.go;F={q:'',man:'',eng:'',src:'',quick:''};
+  if(g==='stock'){view='stock';SF={cat:'',only:true}}else{view='deals';if(g==='ready'){mode='list';F.q='';F.quick='ready'}else{mode='kanban';F.quick=g}}
+  history.replaceState(null,'','#'+view);render()});
+}
 
 /* ---------- Заявки ---------- */
 function filtered(){const q=F.q.toLowerCase();
@@ -328,6 +424,7 @@ function filtered(){const q=F.q.toLowerCase();
   if(F.src&&o.source!==F.src)return false;
   if(F.quick==='noowner'&&!noOwner(o))return false;
   if(F.quick==='stale'&&!stale(o))return false;
+  if(F.quick==='ready'&&o.status!=='Готово к выдаче')return false;
   if(q&&!(client(o.clientId).name+' '+o.device+' '+o.num).toLowerCase().includes(q))return false;
   return true})}
 function rDeals(){
@@ -340,6 +437,7 @@ function rDeals(){
   <select id="fs">${opts(SOURCES,F.src,'Источник: все')}</select>
   <button class="chip ${F.quick==='noowner'?'on':''}" data-qk="noowner">Без инженера<b>${nNo}</b></button>
   <button class="chip ${F.quick==='stale'?'on':''}" data-qk="stale">Без движения 7+ дней<b>${nSt}</b></button>
+  <button class="chip ${F.quick==='ready'?'on':''}" data-qk="ready">Готово к выдаче</button>
  </div>`;
  if(mode==='kanban'){
   h+='<div class="board">'+ST.map(([s,c])=>{const os=list.filter(o=>o.status===s).sort((a,b)=>a.updated<b.updated?1:-1);
