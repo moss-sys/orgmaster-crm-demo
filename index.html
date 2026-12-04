@@ -118,6 +118,12 @@ td select.cell{padding-right:26px;background-position:right 8px center}
 .chart text.v{fill:#1c2330;font-weight:500}
 .att{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:1px solid var(--line);cursor:pointer}
 .att:hover{background:#f7f9fb}.att b{font-size:20px;min-width:34px}.att span{flex:1}.att i{font-style:normal;color:var(--mute);font-size:12.5px}
+.rep{display:inline-block;font-size:11px;font-weight:600;background:#e4f5ea;color:#1f7a3d;border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.hint{font-size:12.5px;margin-top:10px;padding:8px 10px;border-radius:9px;background:#f5f7fa;color:#566070}
+.hint.w{background:#fdecea;color:#b8463e}
+.vh th,.vh td{padding:8px 8px;font-size:13px}
+.vh th:first-child,.vh td:first-child{padding-left:0}
+#slide .money{grid-template-columns:repeat(3,1fr)}
 #shade{position:fixed;inset:0;background:rgba(20,26,36,.45);z-index:20;display:none}
 #shade.on{display:block}
 #slide{position:fixed;top:0;right:0;bottom:0;width:min(1040px,96vw);background:var(--bg);z-index:21;transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.2)}
@@ -248,7 +254,7 @@ td select.cell{padding-right:26px;background-position:right 8px center}
 <div id="modal"></div>
 
 <script>
-const KEY='orgmaster_crm_v2';
+const KEY='orgmaster_crm_v3';
 const ST=[['Обращение','#93a0b0'],['Ждём устройство','#6c9fd8'],['Принято','#3f83e0'],['Диагностика','#1fa3a3'],['Согласование цены','#e0a100'],['В ремонте','#e8501f'],['Готово к выдаче','#42b064'],['Выдано и оплачено','#1f7a3d'],['Отказ','#b8463e']];
 const STN=ST.map(s=>s[0]);
 const sc=s=>(ST.find(x=>x[0]===s)||[,'#999'])[1];
@@ -328,7 +334,7 @@ function demo(){
   if(a[9])log.push({d:ago(Math.max(a[1],a[0]-1)),text:'Назначен инженер: '+a[9]});
   if(a[11])log.push({d:ago(Math.max(a[1],a[0]-2)),text:'Клиенту названа цена '+rub(a[11])+' ('+a[8]+')'});
   if(a[10]!=='Обращение')log.push({d:ago(a[1]),text:'Стадия: '+a[10]+(a[16]?'. Причина: '+a[16]:'')});
-  return {id:i+1,num:1041+i,created:ago(a[0]),updated:ago(a[1]),clientId:byName[a[2]].id,device:a[5],fault:a[6],source:a[7],manager:a[8],engineer:a[9],status:a[10],quoted:a[11],quotedBy:a[11]?a[8]:'',final:a[12],pay:a[13],invoice:a[14],parts:a[15].map(p=>({sid:p[0],qty:p[1]})),reason:a[16],log}});
+  return {id:i+1,num:1041+i,created:ago(a[0]),ct:String(10+(i*7)%8).padStart(2,'0')+':'+String((i*17+5)%60).padStart(2,'0'),updated:ago(a[1]),clientId:byName[a[2]].id,device:a[5],fault:a[6],source:a[7],manager:a[8],engineer:a[9],status:a[10],quoted:a[11],quotedBy:a[11]?a[8]:'',final:a[12],pay:a[13],invoice:a[14],parts:a[15].map(p=>({sid:p[0],qty:p[1]})),reason:a[16],log}});
  const m0=iso(today).slice(0,7),d1=new Date(today);d1.setDate(1);d1.setMonth(d1.getMonth()-1);const m1=iso(d1).slice(0,7);const d2=new Date(d1);d2.setMonth(d2.getMonth()-1);const m2=iso(d2).slice(0,7);
  const sp={'Авито, профиль Сергея':4000,'Авито, профиль Евгения':6500};
  return {orders,clients,stock,spend:{[m0]:{...sp},[m1]:{...sp},[m2]:{'Авито, профиль Сергея':3500,'Авито, профиль Евгения':6000}}};
@@ -341,9 +347,14 @@ const client=id=>DB.clients.find(c=>c.id===id)||{id:0,name:'Без клиент�
 const stockById=id=>DB.stock.find(s=>s.id===id);
 const partsCost=o=>o.parts.reduce((s,p)=>{const it=stockById(p.sid);return s+(it?it.price*p.qty:0)},0);
 const sumOf=o=>o.final||o.quoted||0;
+const visitsOf=cid=>cid?DB.orders.filter(x=>x.clientId===cid).sort((a,b)=>a.created<b.created?-1:a.created>b.created?1:a.id-b.id):[];
+const visitNo=o=>{const v=visitsOf(o.clientId);return v.length?v.findIndex(x=>x.id===o.id)+1:1};
+const prevPaid=o=>visitsOf(o.clientId).filter(x=>x.id!==o.id&&x.status==='Выдано и оплачено'&&(x.created<o.created||(x.created===o.created&&x.id<o.id))).pop();
+const clKind=n=>n>=3?['Постоянный','#1f7a3d']:n===2?['Повторный','#3f83e0']:['Новый','#93a0b0'];
+const nowT=()=>new Date().toTimeString().slice(0,5);
 const stale=o=>ACTIVE.includes(o.status)&&daysSince(o.updated)>7;
 const noOwner=o=>INHOUSE.includes(o.status)&&!o.engineer;
-const logEv=(o,text,cm)=>{o.log.push({d:iso(today),text,cm:!!cm});o.updated=iso(today)};
+const logEv=(o,text,cm)=>{o.log.push({d:iso(today),t:nowT(),text,cm:!!cm});o.updated=iso(today)};
 
 const VIEWS=[['home','Главная','M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'],['deals','Заявки','M3 5h4v14H3zM10 5h4v9h-4zM17 5h4v11h-4z'],['clients','Клиенты','M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6'],['stock','Склад','M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8'],['stats','Аналитика','M4 20V10M10 20V4M16 20v-7M22 20H2']];
 let view=VIEWS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):'home';
@@ -373,7 +384,7 @@ $('#mainAdd').onclick=()=>{
  if(view==='stock'){DB.stock.unshift({id:Math.max(0,...DB.stock.map(s=>s.id))+1,name:'Новая позиция',cat:CATS[0],qty:0,min:1,price:0,supplier:'',place:''});SF={cat:'',only:false};F.q='';$('#q').value='';save();render()}
 };
 function newDeal(clientId){const id=Math.max(0,...DB.orders.map(o=>o.id))+1,num=Math.max(1040,...DB.orders.map(o=>o.num))+1;
- DB.orders.push({id,num,created:iso(today),updated:iso(today),clientId:clientId||0,device:'',fault:'',source:'',manager:'',engineer:'',status:'Обращение',quoted:0,quotedBy:'',final:0,pay:'',invoice:'',parts:[],reason:'',log:[{d:iso(today),text:'Заявка создана'}]});save();openDeal(id)}
+ DB.orders.push({id,num,created:iso(today),ct:nowT(),updated:iso(today),clientId:clientId||0,device:'',fault:'',source:'',manager:'',engineer:'',status:'Обращение',quoted:0,quotedBy:'',final:0,pay:'',invoice:'',parts:[],reason:'',log:[{d:iso(today),t:nowT(),text:'Заявка создана'}]});save();openDeal(id)}
 
 
 /* ---------- Главная ---------- */
@@ -472,7 +483,7 @@ function rDeals(){
  const list=filtered();
  const nNo=DB.orders.filter(noOwner).length,nSt=DB.orders.filter(stale).length;
  let h=`<div class="tools">
-  <div class="seg"><button data-m="kanban" class="${mode==='kanban'?'on':''}">Канбан</button><button data-m="list" class="${mode==='list'?'on':''}">Список</button></div>
+  <div class="seg"><button data-m="kanban" class="${mode==='kanban'?'on':''}">Канбан</button><button data-m="list" class="${mode==='list'?'on':''}">Таблица</button></div>
   <select id="fm">${opts(MANAGERS,F.man,'Кто ведёт: все')}</select>
   <select id="fe">${opts([...ENGINEERS,'Не назначен'],F.eng,'Инженер: все')}</select>
   <select id="fs">${opts(SOURCES,F.src,'Источник: все')}</select>
@@ -487,16 +498,20 @@ function rDeals(){
    <div class="col-b">${shown.map(o=>{const cl=client(o.clientId);return `<div class="kc" draggable="true" data-id="${o.id}" style="--c:${c}">
     <div class="kc-top"><span>№ ${o.num}, ${fmtD(o.created)}</span><b>${rub(sumOf(o))}</b></div>
     <div class="kc-t">${esc(o.device)||'<span class="dim">Устройство не указано</span>'}</div>
-    <div class="kc-c">${esc(cl.name)}</div>
+    <div class="kc-c">${esc(cl.name)}${(v=>v>1?`<span class="rep">${v}-й раз</span>`:'')(visitNo(o))}</div>
     ${noOwner(o)?'<span class="flag">нет инженера</span>':''}${stale(o)?`<span class="flag">${daysSince(o.updated)} дн. без движения</span>`:''}${o.status==='Отказ'&&o.reason?`<span class="flag">${esc(o.reason)}</span>`:''}
     <div class="kc-f"><span class="tag">${esc(SRC_SHORT[o.source]||o.source||'источник не указан')}</span><span class="avs">${av(o.manager)}${av(o.engineer)}</span></div>
    </div>`}).join('')||'<div class="empty">Перетащите заявку сюда</div>'}${os.length>shown.length?`<div class="empty">и ещё ${os.length-shown.length}, смотрите в списке</div>`:''}</div></div>`}).join('')+'</div>';
  }else{
-  h+=`<div class="panel tw"><table class="dlist"><thead><tr><th>№</th><th>Устройство</th><th>Клиент</th><th>Стадия</th><th>Источник</th><th>Ведёт</th><th>Инженер</th><th class="n">Назвали</th><th class="n">Итог</th><th>Изменена</th></tr></thead><tbody>
-  ${list.sort((a,b)=>b.num-a.num).map(o=>`<tr class="row" data-id="${o.id}"><td>${o.num}</td><td><b style="font-weight:500">${esc(o.device)}</b></td><td>${esc(client(o.clientId).name)}</td>
-   <td>${pill(o.status)}${stale(o)?`<br><span class="flag">${daysSince(o.updated)} дн. без движения</span>`:''}</td><td class="small">${esc(o.source)}</td>
+  h+=`<div class="panel tw"><table class="dlist"><thead><tr><th>№</th><th>Устройство</th><th>Клиент</th><th>Стадия</th><th>Принята</th><th>Который раз</th><th>Ведёт</th><th>Инженер</th><th>Источник</th><th class="n">Прошлая цена</th><th class="n">Назвали</th><th class="n">Итог</th></tr></thead><tbody>
+  ${list.sort((a,b)=>b.num-a.num).map(o=>{const vn=visitNo(o),pp=prevPaid(o),k=clKind(visitsOf(o.clientId).length);return `<tr class="row" data-id="${o.id}"><td>${o.num}</td><td><b style="font-weight:500">${esc(o.device)}</b></td>
+   <td>${esc(client(o.clientId).name)}<br><span class="small" style="color:${k[1]}">${k[0]}</span></td>
+   <td>${pill(o.status)}${stale(o)?`<br><span class="flag">${daysSince(o.updated)} дн. без движения</span>`:''}</td>
+   <td class="small" style="white-space:nowrap">${fmtD(o.created)}<br><span class="dim">${o.ct||''}</span></td>
+   <td>${vn>1?`<span class="rep" style="margin:0">${vn}-й раз</span>`:'<span class="dim small">первый</span>'}</td>
    <td><span class="who">${av(o.manager)}${esc(o.manager)}</span></td><td><span class="who">${av(o.engineer)}${esc(o.engineer)||'<span style="color:var(--warn)">не назначен</span>'}</span></td>
-   <td class="n">${rub(o.quoted)||'<span class="dim">нет</span>'}</td><td class="n">${rub(o.final)}</td><td class="small dim">${fmtD(o.updated)}</td></tr>`).join('')||'<tr><td colspan="10" class="dim">Заявок по этим условиям нет.</td></tr>'}
+   <td class="small">${esc(SRC_SHORT[o.source]||o.source)}</td>
+   <td class="n">${pp?rub(pp.final):'<span class="dim">нет</span>'}</td><td class="n">${rub(o.quoted)||'<span class="dim">нет</span>'}</td><td class="n">${rub(o.final)}</td></tr>`}).join('')||'<tr><td colspan="12" class="dim">Заявок по этим условиям нет.</td></tr>'}
   </tbody></table></div>`;
  }
  $('#content').innerHTML=h;
@@ -531,11 +546,12 @@ function openDeal(id){
  const o=DB.orders.find(x=>x.id===id);if(!o)return;
  const cl=client(o.clientId),pc=partsCost(o),ci=STN.indexOf(o.status);
  const nCl=DB.orders.filter(x=>x.clientId===o.clientId&&o.clientId).length;
+ const hist=visitsOf(o.clientId).filter(x=>x.id!==o.id),pp=prevPaid(o),hp=hist.filter(x=>x.status==='Выдано и оплачено').map(x=>x.final||0).filter(Boolean);
  const inp=(l,k,type,w)=>`<label class="${w?'w':''}">${l}<input class="inp" data-k="${k}" type="${type||'text'}" value="${esc(o[k]||'')}"></label>`;
  const sel=(l,k,arr,empty)=>`<label>${l}<select data-k="${k}">${opts(arr,o[k],empty)}</select></label>`;
  openSlide(`
  <div class="s-head">
-  <div class="s-title"><div style="flex:1"><h2>${esc(o.device)||'Новая заявка'}</h2><p>Заявка № ${o.num}, создана ${fmtD(o.created)}, изменена ${fmtD(o.updated)}</p></div>
+  <div class="s-title"><div style="flex:1"><h2>${esc(o.device)||'Новая заявка'}</h2><p>Заявка № ${o.num}, создана ${fmtD(o.created)}${o.ct?' в '+o.ct:''}, изменена ${fmtD(o.updated)}</p></div>
    <div style="text-align:right"><b style="font-size:20px">${rub0(sumOf(o))}</b><p class="small dim" style="margin:0">${o.final?'итоговая цена':o.quoted?'названная цена':'цена не названа'}</p></div>
    <button class="xbtn" id="sx">✕</button></div>
   <div class="stages">${ST.map(([s,c],i)=>`<button data-st="${s}" style="--c:${c}" class="${i===ci?'cur':i<ci&&o.status!=='Отказ'?'done':''}">${s}</button>`).join('')}</div>
@@ -546,6 +562,10 @@ function openDeal(id){
     ${o.clientId?`<div class="cl-link" id="toCl">${clAv(cl)}<div style="flex:1"><b>${esc(cl.name)}</b><span>${esc(cl.ctype)}${cl.phone?', '+esc(cl.phone):''}${nCl>1?', заявок: '+nCl:''}</span></div><span>открыть карточку</span></div>`:''}
     <div class="fg"><label class="w">${o.clientId?'Сменить клиента':'Выберите клиента'}<select id="clSel"><option value="0">не выбран</option>${[...DB.clients].filter(c=>c.name).sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(c=>`<option value="${c.id}"${c.id===o.clientId?' selected':''}>${esc(c.name)}</option>`).join('')}<option value="new">+ Новый клиент</option></select></label></div>
    </div>
+   ${o.clientId?`<div class="blk"><h3>История клиента: ${hist.length?visitNo(o)+'-е обращение':'первое обращение'}</h3>
+    ${hist.length?`<div class="money" style="margin:0 0 6px"><div><b>${pp?rub0(pp.final):'нет'}</b><span>прошлая цена${pp?', '+fmtD(pp.updated):''}</span></div><div><b>${hp.length?rub0(hp.reduce((a,b)=>a+b,0)/hp.length):'нет'}</b><span>средний чек</span></div><div><b>${hp.length?rub0(Math.max(...hp)):'нет'}</b><span>максимум</span></div></div>
+    ${hist.slice().reverse().map(x=>`<div class="dl" data-open="${x.id}"><div><b>${esc(x.device)}</b><span>${fmtD(x.created)}${x.ct?' в '+x.ct:''}, вёл ${esc(x.manager||'не указано')}${x.quoted?', назвали '+rub(x.quoted):''}</span></div><b style="flex:none;white-space:nowrap">${x.final?rub(x.final):''}</b>${pill(x.status)}</div>`).join('')}`:'<p class="dim small" style="margin:0">Раньше этот клиент не обращался.</p>'}
+    ${cl.priceNote?`<div class="hint">Заметка по цене: ${esc(cl.priceNote)}</div>`:''}</div>`:''}
    <div class="blk"><h3>Устройство</h3><div class="fg">
     ${inp('Устройство, марка, модель','device','text',true)}
     <label class="w">Неисправность со слов клиента<textarea data-k="fault" rows="2">${esc(o.fault)}</textarea></label></div></div>
@@ -560,6 +580,7 @@ function openDeal(id){
     ${inp('Итоговая цена, ₽','final','number')}
     ${sel('Оплата','pay',PAY,'не оплачено')}
     ${inp('Номер счёта в 1С','invoice')}</div>
+    ${pp?`<div class="hint ${o.quoted&&o.quoted<pp.final?'w':''}">Прошлый ремонт этого клиента: ${rub0(pp.final)} (${fmtD(pp.updated)}).${o.quoted&&o.quoted<pp.final?' Названная цена ниже прошлой.':''}</div>`:''}
     <div class="money"><div><b>${rub0(o.final)}</b><span>итоговая цена</span></div><div><b>${rub0(pc)}</b><span>детали по закупке</span></div><div><b>${o.final?rub0(o.final-pc):'нет'}</b><span>остаётся после деталей</span></div></div></div>
    <div class="blk"><h3>Детали со склада</h3>
     ${o.parts.map((p,i)=>{const it=stockById(p.sid);return `<div class="prt"><span>${esc(it?it.name:'удалено со склада')}</span><span class="dim">${p.qty} шт.</span><b>${rub0(it?it.price*p.qty:0)}</b><button class="rm" data-rm="${i}" title="Вернуть на склад">✕</button></div>`}).join('')||'<p class="dim small" style="margin:0">Детали пока не списывались.</p>'}
@@ -569,10 +590,11 @@ function openDeal(id){
   </div>
   <div>
    <div class="blk"><h3>Комментарий</h3><textarea id="cm" rows="2" placeholder="Что нашли, о чём договорились, когда перезвонить"></textarea><div style="margin-top:8px;text-align:right"><button class="btn sm" id="cmadd">Добавить</button></div></div>
-   <div class="blk"><h3>История заявки</h3><div class="tl">${[...o.log].reverse().map(ev=>{const m=ev.text.match(/^Стадия: ([^.]+)/);return `<div class="ev ${ev.cm?'cm':''}" style="--c:${ev.cm?'#e0a100':m?sc(m[1]):'#9aa5b1'}"><time>${fmtD(ev.d)}</time><p>${esc(ev.text)}</p></div>`}).join('')}</div></div>
+   <div class="blk"><h3>История заявки</h3><div class="tl">${[...o.log].reverse().map(ev=>{const m=ev.text.match(/^Стадия: ([^.]+)/);return `<div class="ev ${ev.cm?'cm':''}" style="--c:${ev.cm?'#e0a100':m?sc(m[1]):'#9aa5b1'}"><time>${fmtD(ev.d)}${ev.t?', '+ev.t:''}</time><p>${esc(ev.text)}</p></div>`}).join('')}</div></div>
   </div>
  </div>`);
  $('#sx').onclick=closeSlide;
+ $$('#slide [data-open]').forEach(el=>el.onclick=()=>openDeal(+el.dataset.open));
  $$('#slide [data-st]').forEach(b=>b.onclick=()=>moveDeal(id,b.dataset.st,()=>openDeal(id)));
  if($('#toCl'))$('#toCl').onclick=()=>openClient(o.clientId);
  $('#clSel').onchange=e=>{if(e.target.value==='new'){const c={id:Math.max(0,...DB.clients.map(c=>c.id))+1,name:'',ctype:'Юрлицо',phone:'',email:'',person:'',note:''};DB.clients.push(c);o.clientId=c.id;save();openClient(c.id,id)}else{o.clientId=+e.target.value;save();openDeal(id)}};
@@ -591,8 +613,10 @@ function openDeal(id){
 }
 
 /* ---------- Клиенты ---------- */
-function clStats(c){const os=DB.orders.filter(o=>o.clientId===c.id).sort((a,b)=>a.created<b.created?-1:1);const done=os.filter(o=>o.status==='Выдано и оплачено');
- return {os,n:os.length,done:done.length,paid:done.reduce((s,o)=>s+(o.final||0),0),open:os.filter(o=>!CLOSED.includes(o.status)).length,first:os[0]?os[0].source:'',last:os.length?os[os.length-1].created:''}}
+function clStats(c){const os=visitsOf(c.id),done=os.filter(o=>o.status==='Выдано и оплачено'),pr=done.map(o=>o.final||0).filter(Boolean),sum=pr.reduce((s,x)=>s+x,0);
+ return {os,n:os.length,done:done.length,paid:sum,avg:pr.length?sum/pr.length:0,min:pr.length?Math.min(...pr):0,max:pr.length?Math.max(...pr):0,lastPrice:pr.length?pr[pr.length-1]:0,
+  open:os.filter(o=>!CLOSED.includes(o.status)).length,first:os[0]?os[0].source:'',firstDate:os[0]?os[0].created:'',last:os.length?os[os.length-1].created:'',
+  gap:os.length>1?Math.round(daysBetween(os[0].created,os[os.length-1].created)/(os.length-1)):null}}
 function rClients(){
  const q=F.q.toLowerCase();
  const all=DB.clients.filter(c=>c.name).map(c=>({c,s:clStats(c)}));
@@ -601,33 +625,38 @@ function rClients(){
  $('#content').innerHTML=`
  <div class="kpis"><div class="kpi"><b>${all.length}</b><span>клиентов в базе</span></div><div class="kpi"><b>${rep.length}</b><span>обращались больше одного раза</span></div>
  <div class="kpi"><b>${paidAll?Math.round(rep.reduce((s,x)=>s+x.s.paid,0)/paidAll*100):0}%</b><span>выручки дают повторные клиенты</span></div><div class="kpi"><b>${rub0(paidAll)}</b><span>оплачено всего</span></div></div>
- <div class="panel tw"><table><thead><tr><th>Клиент</th><th>Телефон</th><th>Откуда пришёл впервые</th><th class="n">Заявок</th><th class="n">В работе</th><th class="n">Оплатил</th><th>Последняя заявка</th></tr></thead><tbody>
- ${list.map(({c,s})=>`<tr class="row" data-id="${c.id}"><td><span class="who">${clAv(c)}<span><b style="font-weight:500">${esc(c.name)}</b><br><span class="small dim">${esc(c.ctype)}</span></span></span></td><td>${esc(c.phone)}</td><td class="small">${esc(s.first)||'<span class="dim">не указано</span>'}</td><td class="n">${s.n}</td><td class="n">${s.open||''}</td><td class="n">${rub(s.paid)}</td><td class="small dim">${fmtD(s.last)}</td></tr>`).join('')||'<tr><td colspan="7" class="dim">Клиенты не найдены.</td></tr>'}
+ <div class="panel tw"><table><thead><tr><th>Клиент</th><th>Статус</th><th>Телефон</th><th class="n">Обращений</th><th class="n">Оплатил всего</th><th class="n">Средний чек</th><th class="n">Последняя цена</th><th>Первое обращение</th><th>Последнее</th><th>Откуда пришёл</th></tr></thead><tbody>
+ ${list.map(({c,s})=>{const k=clKind(s.n);return `<tr class="row" data-id="${c.id}"><td><span class="who">${clAv(c)}<span><b style="font-weight:500">${esc(c.name)}</b><br><span class="small dim">${esc(c.ctype)}</span></span></span></td>
+  <td><span class="pill" style="--c:${k[1]}">${k[0]}</span></td><td style="white-space:nowrap">${esc(c.phone)}</td><td class="n">${s.n}${s.open?` <span class="dim small">(в работе ${s.open})</span>`:''}</td><td class="n">${rub(s.paid)}</td><td class="n">${rub(s.avg)}</td><td class="n">${rub(s.lastPrice)}</td>
+  <td class="small">${fmtD(s.firstDate)}</td><td class="small">${fmtD(s.last)}</td><td class="small">${esc(SRC_SHORT[s.first]||s.first)||'<span class="dim">не указано</span>'}</td></tr>`}).join('')||'<tr><td colspan="10" class="dim">Клиенты не найдены.</td></tr>'}
  </tbody></table></div>`;
  $$('tr.row').forEach(el=>el.onclick=()=>openClient(+el.dataset.id));
 }
 function openClient(id,backDeal){
- const c=DB.clients.find(x=>x.id===id);if(!c)return;const s=clStats(c);
- const inp=(l,k,w)=>`<label class="${w?'w':''}">${l}<input class="inp" data-ck="${k}" value="${esc(c[k]||'')}"></label>`;
+ const c=DB.clients.find(x=>x.id===id);if(!c)return;const s=clStats(c),k=clKind(s.n);
+ const inp=(l,k,w,ph)=>`<label class="${w?'w':''}">${l}<input class="inp" data-ck="${k}" value="${esc(c[k]||'')}" placeholder="${ph||''}"></label>`;
  openSlide(`
- <div class="s-head" style="padding-bottom:16px"><div class="s-title">${clAv(c)}<div style="flex:1"><h2>${esc(c.name)||'Новый клиент'}</h2><p>${esc(c.ctype)}${s.first?', впервые пришёл: '+esc(s.first):''}</p></div>
+ <div class="s-head" style="padding-bottom:16px"><div class="s-title">${clAv(c)}<div style="flex:1"><h2>${esc(c.name)||'Новый клиент'} ${s.n?`<span class="pill" style="--c:${k[1]};vertical-align:middle">${k[0]}</span>`:''}</h2><p>${esc(c.ctype)}${s.first?', впервые пришёл: '+esc(s.first)+', '+fmtD(s.firstDate):''}</p></div>
   ${backDeal?'<button class="btn ghost sm" id="back">Назад к заявке</button>':''}<button class="xbtn" id="sx">✕</button></div></div>
  <div class="s-body">
   <div>
-   <div class="blk"><h3>Контакты</h3><div class="fg">
+   <div class="blk"><h3>Цены и обращения</h3>
+    <div class="money" style="margin:0"><div><b>${s.n}</b><span>обращений</span></div><div><b>${rub0(s.paid)}</b><span>оплатил всего</span></div><div><b>${s.avg?rub0(s.avg):'нет'}</b><span>средний чек</span></div>
+    <div><b>${s.lastPrice?rub0(s.lastPrice):'нет'}</b><span>последняя цена</span></div><div><b>${s.min?rub0(s.min)+' - '+rub0(s.max):'нет'}</b><span>от и до</span></div><div><b>${s.gap!==null?s.gap+' дн.':'нет'}</b><span>между обращениями</span></div></div>
+    <div class="fg" style="margin-top:12px">${inp('Заметка по цене для этого клиента','priceNote',true,'Например: не ниже 20 000, постоянник, скидка 10%')}</div></div>
+   <div class="blk"><h3>История обращений</h3><div class="tw"><table class="vh"><thead><tr><th>Дата</th><th>Устройство</th><th>Вёл</th><th class="n">Назвали</th><th class="n">Итог</th><th>Стадия</th></tr></thead><tbody>
+    ${[...s.os].reverse().map(o=>`<tr class="row" data-id="${o.id}"><td style="white-space:nowrap">${fmtD(o.created)}<br><span class="dim small">${o.ct||''}</span></td><td>${esc(o.device)||'Без названия'}<br><span class="dim small">№ ${o.num}</span></td><td>${esc(o.manager)}</td><td class="n">${rub(o.quoted)||'<span class="dim">нет</span>'}</td><td class="n"><b>${rub(o.final)}</b></td><td>${pill(o.status)}</td></tr>`).join('')||'<tr><td colspan="6" class="dim">Обращений пока нет.</td></tr>'}
+    </tbody></table></div><div style="margin-top:12px"><button class="btn sm" id="nd">+ Новая заявка для клиента</button></div></div>
+  </div>
+  <div><div class="blk"><h3>Контакты</h3><div class="fg">
     ${inp('Название или имя','name',true)}
     <label>Тип клиента<select data-ck="ctype">${opts(CTYPES,c.ctype)}</select></label>
     ${inp('Телефон','phone')}${inp('Контактное лицо','person')}${inp('Почта','email')}
-    <label class="w">Заметки о клиенте<textarea data-ck="note" rows="3" placeholder="Условия, особенности, договорённости">${esc(c.note)}</textarea></label></div></div>
-   <div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><b>${s.n}</b><span>заявок</span></div><div class="kpi"><b>${rub0(s.paid)}</b><span>оплатил</span></div><div class="kpi"><b>${s.done?rub0(s.paid/s.done):'нет'}</b><span>средний чек</span></div></div>
-  </div>
-  <div><div class="blk"><h3>Заявки клиента</h3>
-   ${[...s.os].reverse().map(o=>`<div class="dl" data-id="${o.id}"><div><b>${esc(o.device)||'Без названия'}</b><span>№ ${o.num}, ${fmtD(o.created)}${sumOf(o)?', '+rub(sumOf(o)):''}</span></div>${pill(o.status)}</div>`).join('')||'<p class="dim small" style="margin:0">Заявок пока нет.</p>'}
-   <div style="margin-top:12px"><button class="btn sm" id="nd">+ Новая заявка для клиента</button></div></div></div>
+    <label class="w">Заметки о клиенте<textarea data-ck="note" rows="3" placeholder="Условия, особенности, договорённости">${esc(c.note)}</textarea></label></div></div></div>
  </div>`);
  $('#sx').onclick=closeSlide;if($('#back'))$('#back').onclick=()=>openDeal(backDeal);
  $$('#slide [data-ck]').forEach(el=>el.onchange=()=>{c[el.dataset.ck]=el.value;save();if(['name','ctype'].includes(el.dataset.ck))openClient(id,backDeal)});
- $$('#slide .dl').forEach(el=>el.onclick=()=>openDeal(+el.dataset.id));
+ $$('#slide tr.row').forEach(el=>el.onclick=()=>openDeal(+el.dataset.id));
  $('#nd').onclick=()=>newDeal(id);
 }
 
